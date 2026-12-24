@@ -1,27 +1,23 @@
-.PHONY: build run test clean
+.PHONY: build run test test-python-compatibility install clean
+
+QTILE_CONFIG_DIR ?= ../dotfiles/qtile
 
 build:
-	mkdir -p bin
-	go build -o bin/ebenezer-cli ./main.go
+	cargo build --release
 
 run:
-	go run ./main.go $(opts)
+	cargo run -- version
 
 test:
-	export GO_ENV=test
-	go test -json -skip /pkg/test -v ./... $(args) 2>&1 | gotestfmt
+	cargo test
 
-test-match:
-	make test args="-run $(case)"
+test-python-compatibility: build
+	python3 scripts/test_python_compatibility.py \
+		"$(QTILE_CONFIG_DIR)/colors.default.yml" \
+		"$(QTILE_CONFIG_DIR)/config.default.yml"
 
-test-ci:
-	go test -json -skip /pkg/test -v ./... 2>&1 | gotestfmt
+install: build
+	install -Dm755 target/release/ebenezer "$(HOME)/.local/bin/ebenezer"
 
 clean:
-	go clean
-	rm -f ebenezer-cli
-
-install-local: build
-	@echo "Installing ebenezer-cli locally..."
-	rm -rf $(HOME)/.local/bin/ebenezer-cli
-	cp bin/ebenezer-cli $(HOME)/.local/bin/ebenezer-cli
+	cargo clean
